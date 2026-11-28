@@ -11,7 +11,7 @@ import sys
 import uuid
 from pathlib import Path
 
-from app.db.session import SessionLocal
+from app.db.session import SessionDueno
 from app.services import cierre_semestre_service
 
 
@@ -26,7 +26,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--carpeta", type=Path, default=Path("/archivo"), help="donde guardar el archivo")
     args = parser.parse_args(argv)
 
-    with SessionLocal() as db:
+    # Con el dueno: el rol de la app no puede borrar accesos ni trazas.
+    with SessionDueno() as db:
         try:
             resultado = cierre_semestre_service.cerrar_semestre(
                 db, admin_id=args.admin_id, carpeta=args.carpeta, confirmar=args.confirmar

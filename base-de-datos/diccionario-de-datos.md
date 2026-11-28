@@ -7,7 +7,7 @@ Hay **una base de datos por microservicio**:
 | Base de datos | Servicio | Tablas | Migraciones |
 |---|---|---|---|
 | `parqueadero_identidad` | `backend-identidad` | `usuarios`, `vehiculos`, `documentos`, `auditoria_identidad` | `backend-identidad/alembic/versions` (0001 y 0002) |
-| `parqueadero` | `backend-accesos` | `accesos`, `auditoria_accesos` | `backend-accesos/alembic/versions` (0001 a 0006) |
+| `parqueadero` | `backend-accesos` | `accesos`, `auditoria_accesos` | `backend-accesos/alembic/versions` (0001 a 0007) |
 | `parqueadero_zonas` | `backend-parqueadero` | `zonas`, `espacios`, `mantenimientos`, `auditoria_parqueadero` | `backend-parqueadero/alembic/versions` (0001 a 0004) |
 
 Entre bases no hay llaves foráneas. `accesos` y `auditoria_accesos` guardan identificadores de vehículos y usuarios (base de identidad) y de zonas y espacios (base de parqueadero); la consistencia la cuida el código.
@@ -158,7 +158,7 @@ La placa (o el número de serie de la eléctrica) se guarda aquí para que la li
 
 ### auditoria_accesos
 
-Bitácora de entradas y salidas. Tabla **append-only**: no se actualiza ni se borra. La migración además quita `UPDATE` y `DELETE` al rol de aplicación `parqueadero_app` cuando ese rol existe. Conserva las trazas de verificación anteriores a la separación de identidad.
+Bitácora de entradas y salidas. Tabla **append-only**: no se actualiza ni se borra. El rol de la app, `parqueadero_app`, no tiene `UPDATE` ni `DELETE` sobre ella (migración 0007; ver «Roles y permisos» más abajo). Conserva las trazas de verificación anteriores a la separación de identidad.
 
 | Columna | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
@@ -174,6 +174,23 @@ Bitácora de entradas y salidas. Tabla **append-only**: no se actualiza ni se bo
 | `ip_origen` | varchar(45) | Sí | | IPv4 o IPv6 |
 
 Índices en `fecha_hora` y en `(tabla_afectada, registro_id)`.
+
+### Roles y permisos
+
+La migración 0007 (`0007_rol_de_la_app`, seguridad S3a) separa al dueño de la base del rol con el que entra la app:
+
+| Rol | Quién lo usa | Permisos |
+|-----|--------------|----------|
+| `parqueadero` (`POSTGRES_USER`) | Migraciones de Alembic (`DATABASE_URL_MIGRACIONES`) y el cierre de semestre (`python -m app.db.cierre_semestre`) | Dueño de las tablas y superusuario de la instancia |
+| `parqueadero_app` | `backend-accesos` (`DATABASE_URL`) | `LOGIN`, sin superusuario, sin `CREATEDB` ni `CREATEROLE`; su contraseña es `POSTGRES_APP_PASSWORD` |
+
+| Tabla | `SELECT` | `INSERT` | `UPDATE` | `DELETE` |
+|-------|----------|----------|----------|----------|
+| `accesos` | Sí | Sí | Sí (la salida fija `fecha_hora_salida`) | No: solo el cierre de semestre, con el dueño |
+| `auditoria_accesos` | Sí | Sí | No | No: solo el cierre de semestre, con el dueño |
+| `alembic_version` | Sí | No | No | No |
+
+Las tablas y secuencias que cree el dueño más adelante dan `SELECT`, `INSERT`, `UPDATE` y `DELETE` al rol por defecto (`ALTER DEFAULT PRIVILEGES`); si una tabla nueva no debe permitir algo, su migración se lo quita. La migración crea el rol si no existe o le pone la contraseña del `.env` si ya existe, y al servidor solo le manda el verificador SCRAM-SHA-256. El downgrade quita los permisos pero no borra el rol, que es de toda la instancia (también lo usa la base `parqueadero_test`).
 
 ## Base `parqueadero_zonas`
 

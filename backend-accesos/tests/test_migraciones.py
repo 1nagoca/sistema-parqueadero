@@ -17,7 +17,8 @@ from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from app.db.session import engine  # noqa: E402
+from app.db.session import engine as engine_app  # noqa: E402
+from app.db.session import engine_dueno as engine  # noqa: E402
 from tests.conftest import RAIZ  # noqa: E402
 
 TABLAS_IDENTIDAD = {"usuarios", "vehiculos", "documentos"}
@@ -38,8 +39,10 @@ def configuracion():
     configuracion = Config(str(RAIZ / "alembic.ini"))
     configuracion.set_main_option("script_location", str(RAIZ / "alembic"))
     engine.dispose()
+    engine_app.dispose()
     yield configuracion
     engine.dispose()
+    engine_app.dispose()
     os.environ["IDENTIDAD_DATOS_MIGRADOS"] = "1"
     command.upgrade(configuracion, "head")
 
@@ -225,7 +228,7 @@ def test_0006_baja_y_sube_y_se_detiene_si_hay_accesos_de_electricas(configuracio
     assert _escalares("SELECT count(*) FROM accesos") == accesos_antes
 
     engine.dispose()
-    command.upgrade(configuracion, "head")
+    command.upgrade(configuracion, "0006_moto_electrica")
     assert _escalares("SELECT count(*) FROM accesos WHERE es_electrica") == [0]  # los de antes quedan con placa
 
     # con un acceso de una electrica, el downgrade se detiene y no cambia nada
@@ -249,3 +252,60 @@ def test_0006_baja_y_sube_y_se_detiene_si_hay_accesos_de_electricas(configuracio
         assert {"es_electrica", "numero_serie"} <= _columnas_de_accesos()
     finally:
         _ejecutar("DELETE FROM accesos WHERE id = :id", id=acceso_id)
+
+
+# --- 0007_rol_de_la_app ---
+
+ROL_APP = "parqueadero_app"
+
+
+def _puede(tabla, permiso):
+    return _escalares(
+        "SELECT has_table_privilege(:rol, CAST(:tabla AS regclass), :permiso)", rol=ROL_APP, tabla=tabla, permiso=permiso
+    )[0]
+
+
+def _permisos_esperados():
+    return {
+        ("accesos", "SELECT"): True,
+        ("accesos", "INSERT"): True,
+        ("accesos", "UPDATE"): True,
+        ("accesos", "DELETE"): False,
+        ("auditoria_accesos", "SELECT"): True,
+        ("auditoria_accesos", "INSERT"): True,
+        ("auditoria_accesos", "UPDATE"): False,
+        ("auditoria_accesos", "DELETE"): False,
+        ("alembic_version", "SELECT"): True,
+        ("alembic_version", "INSERT"): False,
+        ("alembic_version", "UPDATE"): False,
+    }
+
+
+def _permisos():
+    return {clave: _puede(*clave) for clave in _permisos_esperados()}
+
+
+def test_0007_da_y_quita_los_permisos_del_rol_y_falla_sin_su_clave(configuracion, monkeypatch):
+    assert _permisos() == _permisos_esperados()
+    assert _escalares("SELECT rolsuper FROM pg_roles WHERE rolname = :rol", rol=ROL_APP) == [False]
+
+    command.downgrade(configuracion, "0006_moto_electrica")
+    engine.dispose()
+    assert not any(_permisos().values())
+    assert _escalares("SELECT count(*) FROM pg_roles WHERE rolname = :rol", rol=ROL_APP) == [1]  # el rol no se borra
+
+    command.upgrade(configuracion, "0007_rol_de_la_app")
+    engine.dispose()
+    assert _permisos() == _permisos_esperados()
+
+    command.downgrade(configuracion, "0006_moto_electrica")
+    engine.dispose()
+    clave = os.environ["POSTGRES_APP_PASSWORD"]
+    monkeypatch.delenv("POSTGRES_APP_PASSWORD")
+    try:
+        with pytest.raises(RuntimeError, match="Falta POSTGRES_APP_PASSWORD"):
+            command.upgrade(configuracion, "head")
+        engine.dispose()
+        assert _version() == ["0006_moto_electrica"]
+    finally:
+        os.environ["POSTGRES_APP_PASSWORD"] = clave

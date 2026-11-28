@@ -17,7 +17,7 @@ if not os.environ.get("DATABASE_URL"):
 from sqlalchemy import text  # noqa: E402
 
 from app.db import cierre_semestre  # noqa: E402
-from app.db.session import SessionLocal  # noqa: E402
+from app.db.session import SessionDueno, SessionLocal  # noqa: E402
 from app.identidad_client import client as identidad_client  # noqa: E402
 from app.models.acceso import Acceso  # noqa: E402
 from app.models.auditoria_acceso import AuditoriaAcceso  # noqa: E402
@@ -30,7 +30,7 @@ HOY = date(2026, 10, 23)  # semestre 2026-2: el corte es 2026-01-01
 
 @pytest.fixture(autouse=True)
 def tablas_vacias():
-    with SessionLocal() as db:
+    with SessionDueno() as db:
         db.execute(text("TRUNCATE accesos, auditoria_accesos"))
         db.commit()
 
@@ -102,7 +102,7 @@ def _estado():
 
 
 def _cerrar(admin_id, carpeta, confirmar, hoy=HOY):
-    with SessionLocal() as db:
+    with SessionDueno() as db:
         return cierre_semestre_service.cerrar_semestre(
             db, admin_id=admin_id, carpeta=carpeta, confirmar=confirmar, hoy=hoy
         )

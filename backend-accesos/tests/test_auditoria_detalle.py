@@ -12,7 +12,7 @@ if not os.environ.get("DATABASE_URL"):
     pytest.skip("requiere DATABASE_URL de una BD de pruebas", allow_module_level=True)
 
 from app.core.config import settings  # noqa: E402
-from app.db.session import SessionLocal  # noqa: E402
+from app.db.session import SessionDueno, SessionLocal  # noqa: E402
 from app.models.auditoria_acceso import AuditoriaAcceso  # noqa: E402
 from app.models.enums import AccionAuditoria  # noqa: E402
 from app.parqueadero_client import client as parqueadero_client  # noqa: E402
@@ -206,8 +206,8 @@ def test_la_electrica_trae_su_serial_en_la_entrada_y_la_salida(client, admin, id
         "duracion_minutos": salida.json()["duracion_minutos"],
     }
 
-    # si la fila del acceso ya no existe (cierre de semestre), sus trazas quedan sin detalle
-    with SessionLocal() as db:
+    # si la fila del acceso ya no existe (cierre de semestre), sus trazas quedan sin detalle; borra el dueno, como el cierre
+    with SessionDueno() as db:
         db.execute(text("DELETE FROM accesos WHERE id = :id"), {"id": acceso_id})
         db.commit()
     trazas = _trazas_de(client, admin, acceso_id)

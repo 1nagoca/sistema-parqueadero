@@ -141,7 +141,11 @@ services:
       backend-identidad:
         condition: service_started
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-parqueadero}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}@db:5432/${POSTGRES_DB:-parqueadero}
+      # La app entra como parqueadero_app (sin borrar accesos ni tocar la bitacora); el dueno solo migra y cierra semestres.
+      DATABASE_URL: postgresql+psycopg://parqueadero_app:${POSTGRES_APP_PASSWORD:?Falta POSTGRES_APP_PASSWORD en .env}@db:5432/${POSTGRES_DB:-parqueadero}
+      DATABASE_URL_MIGRACIONES: postgresql+psycopg://${POSTGRES_USER:-parqueadero}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}@db:5432/${POSTGRES_DB:-parqueadero}
+      # La lee la migracion 0007 para crear el rol o ponerle su contrasena.
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Falta POSTGRES_APP_PASSWORD en .env}
       SECRET_KEY: ${SECRET_KEY:?Falta SECRET_KEY en .env}
       CLAVE_INTERNA: ${CLAVE_INTERNA:?Falta CLAVE_INTERNA en .env}
       PARQUEADERO_URL: http://backend-parqueadero:8002
