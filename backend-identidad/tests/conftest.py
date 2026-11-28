@@ -32,6 +32,13 @@ def _url_de_pruebas() -> URL | None:
 
 
 URL_PRUEBAS = _url_de_pruebas()
+# La del dueno: la de migraciones (o la de la app) apuntando a la misma base de pruebas.
+_BASE_DUENO = os.environ.get("DATABASE_URL_MIGRACIONES") or os.environ.get("DATABASE_URL")
+URL_PRUEBAS_DUENO = (
+    None
+    if URL_PRUEBAS is None
+    else (make_url(_BASE_DUENO) if _BASE_DUENO else URL_PRUEBAS).set(database=URL_PRUEBAS.database)
+)
 
 # Debe ocurrir al importar conftest, antes de que algun test importe `app` y este lea
 # DATABASE_URL (app.core.config y app.db.session la fijan al importarse).
@@ -42,6 +49,8 @@ if URL_PRUEBAS is not None:
             "Se rechaza para no vaciar una base real."
         )
     os.environ["DATABASE_URL"] = URL_PRUEBAS.render_as_string(hide_password=False)
+    # Migraciones y limpieza con el dueno; la app de los tests entra como parqueadero_app.
+    os.environ["DATABASE_URL_MIGRACIONES"] = URL_PRUEBAS_DUENO.render_as_string(hide_password=False)
 
 
 def _crear_base_si_falta(url: URL) -> None:
@@ -83,11 +92,11 @@ def base_de_pruebas():
     from alembic import command
     from alembic.config import Config
 
-    _crear_base_si_falta(URL_PRUEBAS)
+    _crear_base_si_falta(URL_PRUEBAS_DUENO)
     configuracion = Config(str(RAIZ / "alembic.ini"))
     configuracion.set_main_option("script_location", str(RAIZ / "alembic"))
     command.upgrade(configuracion, "head")
-    _vaciar_tablas(URL_PRUEBAS)
+    _vaciar_tablas(URL_PRUEBAS_DUENO)
     yield
 
 

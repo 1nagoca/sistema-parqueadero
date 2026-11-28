@@ -6,9 +6,9 @@ Hay **una base de datos por microservicio**:
 
 | Base de datos | Servicio | Tablas | Migraciones |
 |---|---|---|---|
-| `parqueadero_identidad` | `backend-identidad` | `usuarios`, `vehiculos`, `documentos`, `auditoria_identidad` | `backend-identidad/alembic/versions` (0001 y 0002) |
+| `parqueadero_identidad` | `backend-identidad` | `usuarios`, `vehiculos`, `documentos`, `auditoria_identidad` | `backend-identidad/alembic/versions` (0001 a 0003) |
 | `parqueadero` | `backend-accesos` | `accesos`, `auditoria_accesos` | `backend-accesos/alembic/versions` (0001 a 0007) |
-| `parqueadero_zonas` | `backend-parqueadero` | `zonas`, `espacios`, `mantenimientos`, `auditoria_parqueadero` | `backend-parqueadero/alembic/versions` (0001 a 0004) |
+| `parqueadero_zonas` | `backend-parqueadero` | `zonas`, `espacios`, `mantenimientos`, `auditoria_parqueadero` | `backend-parqueadero/alembic/versions` (0001 a 0005) |
 
 Entre bases no hay llaves foráneas. `accesos` y `auditoria_accesos` guardan identificadores de vehículos y usuarios (base de identidad) y de zonas y espacios (base de parqueadero); la consistencia la cuida el código.
 
@@ -111,7 +111,7 @@ Restricción: `ck_documentos_vehiculo_segun_tipo` (el carnet no lleva vehículo;
 
 ### auditoria_identidad
 
-Bitácora de aprobar o rechazar usuarios y vehículos. Tabla **append-only**: no se actualiza ni se borra. La migración además quita `UPDATE` y `DELETE` al rol de aplicación `parqueadero_app` cuando ese rol existe.
+Bitácora de aprobar o rechazar usuarios y vehículos. Tabla **append-only**: no se actualiza ni se borra. El rol de la app, `parqueadero_app`, no tiene `UPDATE` ni `DELETE` sobre ella (migración 0003; ver «Roles y permisos» más abajo).
 
 | Columna | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
@@ -127,6 +127,25 @@ Bitácora de aprobar o rechazar usuarios y vehículos. Tabla **append-only**: no
 | `ip_origen` | varchar(45) | Sí | | IPv4 o IPv6 |
 
 Índices en `fecha_hora` y en `(tabla_afectada, registro_id)`.
+
+### Roles y permisos
+
+La migración 0003 (`0003_rol_de_la_app`) (seguridad S3b) separa al dueño de la base del rol con el que entra la app, igual que en accesos:
+
+| Rol | Quién lo usa | Permisos |
+|-----|--------------|----------|
+| `parqueadero` (`POSTGRES_USER`) | Migraciones de Alembic (`DATABASE_URL_MIGRACIONES`) | Dueño de las tablas y superusuario de la instancia |
+| `parqueadero_app` | `backend-identidad` (`DATABASE_URL`) | `LOGIN`, sin superusuario, sin `CREATEDB` ni `CREATEROLE`; su contraseña es `POSTGRES_APP_PASSWORD` |
+
+| Tabla | `SELECT` | `INSERT` | `UPDATE` | `DELETE` |
+|-------|----------|----------|----------|----------|
+| `usuarios` | Sí | Sí | Sí | Sí (la app no borra usuarios: la baja es desactivar) |
+| `vehiculos` | Sí | Sí | Sí | Sí (la app no borra vehículos) |
+| `documentos` | Sí | Sí | Sí | Sí: al reenviar o dar de baja se retira el documento anterior |
+| `auditoria_identidad` | Sí | Sí | No | No |
+| `alembic_version` | Sí | No | No | No |
+
+La bitácora solo se agrega y la app no cambia la versión de las migraciones. Las tablas que cree el dueño más adelante dan los cuatro permisos al rol por defecto (`ALTER DEFAULT PRIVILEGES`). El rol se crea en esta instancia de Postgres (cada base vive en su contenedor) con el verificador SCRAM-SHA-256, y el downgrade quita los permisos sin borrarlo.
 
 ## Base `parqueadero` (accesos)
 
@@ -239,7 +258,7 @@ Restricciones: `uq_mantenimientos_espacio_id`, `fk_mantenimientos_espacio_id` (R
 
 ### auditoria_parqueadero
 
-Bitácora del servicio de parqueadero, con las mismas columnas que `auditoria_accesos`. Tabla **append-only** por convención de la aplicación: no se actualiza ni se borra. Cada mantenimiento deja dos trazas sobre `espacios` (`registro_id` = id del espacio, acción `actualizacion`): al empezar (libre → mantenimiento, con motivo, inicio y quién lo puso) y al habilitar (mantenimiento → libre, con todo lo de la bitácora más el fin y quién lo habilitó). El downgrade de la migración 0003 se detiene si la tabla tiene trazas.
+Bitácora del servicio de parqueadero, con las mismas columnas que `auditoria_accesos`. Tabla **append-only**: no se actualiza ni se borra; el rol de la app, `parqueadero_app`, no tiene `UPDATE` ni `DELETE` sobre ella (migración 0005; ver «Roles y permisos» más abajo). Cada mantenimiento deja dos trazas sobre `espacios` (`registro_id` = id del espacio, acción `actualizacion`): al empezar (libre → mantenimiento, con motivo, inicio y quién lo puso) y al habilitar (mantenimiento → libre, con todo lo de la bitácora más el fin y quién lo habilitó). El downgrade de la migración 0003 se detiene si la tabla tiene trazas.
 
 | Columna | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
@@ -255,6 +274,25 @@ Bitácora del servicio de parqueadero, con las mismas columnas que `auditoria_ac
 | `ip_origen` | varchar(45) | Sí | | IPv4 o IPv6 |
 
 Índices en `fecha_hora` y en `(tabla_afectada, registro_id)`.
+
+### Roles y permisos
+
+La migración 0005 (`0005_rol_de_la_app`) (seguridad S3b) separa al dueño de la base del rol con el que entra la app, igual que en accesos:
+
+| Rol | Quién lo usa | Permisos |
+|-----|--------------|----------|
+| `parqueadero` (`POSTGRES_USER`) | Migraciones de Alembic (`DATABASE_URL_MIGRACIONES`) | Dueño de las tablas y superusuario de la instancia |
+| `parqueadero_app` | `backend-parqueadero` (`DATABASE_URL`) | `LOGIN`, sin superusuario, sin `CREATEDB` ni `CREATEROLE`; su contraseña es `POSTGRES_APP_PASSWORD` |
+
+| Tabla | `SELECT` | `INSERT` | `UPDATE` | `DELETE` |
+|-------|----------|----------|----------|----------|
+| `zonas` | Sí | Sí | Sí | No: las zonas nunca se borran |
+| `espacios` | Sí | Sí | Sí (retirar un puesto es cambiar su estado) | No: los puestos se retiran, no se borran (punto 5) |
+| `mantenimientos` | Sí | Sí | Sí | Sí: habilitar un puesto borra su bitácora |
+| `auditoria_parqueadero` | Sí | Sí | No | No |
+| `alembic_version` | Sí | No | No | No |
+
+La bitácora solo se agrega, zonas y puestos no se borran y la app no cambia la versión de las migraciones. Las tablas que cree el dueño más adelante dan los cuatro permisos al rol por defecto (`ALTER DEFAULT PRIVILEGES`). El rol se crea en esta instancia de Postgres (cada base vive en su contenedor) con el verificador SCRAM-SHA-256, y el downgrade quita los permisos sin borrarlo.
 
 ## Enumeraciones
 

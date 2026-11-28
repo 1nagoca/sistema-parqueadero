@@ -15,6 +15,8 @@ class Settings(BaseSettings):
 
     # Base de datos propia del servicio: ningun otro microservicio se conecta a ella.
     DATABASE_URL: str
+    # Conexion del dueno, para las migraciones; si falta, se usa DATABASE_URL.
+    DATABASE_URL_MIGRACIONES: str | None = None
 
     # La clave compartida con la que se firman los tokens: este servicio es el unico que los
     # emite; los demas solo los verifican.
@@ -40,6 +42,11 @@ class Settings(BaseSettings):
     # Universidad habilitada para autorregistro y dominios de correo aceptados para ella.
     UNIVERSIDAD_NOMBRE: str = "Universidad Francisco de Paula Santander"
     UNIVERSIDAD_DOMINIOS_CORREO: list[str] = ["ufps.edu.co"]
+
+    # URL del dueno: la de migraciones o, si no esta, la de la app.
+    @property
+    def url_del_dueno(self) -> str:
+        return self.DATABASE_URL_MIGRACIONES or self.DATABASE_URL
 
     # Se niega a arrancar con la clave de ejemplo o con una corta, sin mostrar su valor.
     @field_validator("SECRET_KEY", "CLAVE_INTERNA")

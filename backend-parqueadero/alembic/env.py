@@ -8,7 +8,8 @@ from app.db.base import Base
 from app.models import *  # noqa: F401,F403  -- registra todos los modelos en Base.metadata
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# Las migraciones corren con el dueno de la base (DATABASE_URL_MIGRACIONES), no con el rol de la app.
+config.set_main_option("sqlalchemy.url", settings.url_del_dueno)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)

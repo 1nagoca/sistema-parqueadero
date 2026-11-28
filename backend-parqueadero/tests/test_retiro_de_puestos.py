@@ -15,7 +15,8 @@ from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from app.db.session import SessionLocal, engine  # noqa: E402
+from app.db.session import SessionDueno, engine_dueno as engine  # noqa: E402
+from app.db.session import engine as engine_app  # noqa: E402
 from tests.conftest import RAIZ  # noqa: E402
 from tests.test_cupos import API, admin, client  # noqa: E402,F401
 
@@ -38,13 +39,16 @@ def configuracion():
     configuracion = Config(str(RAIZ / "alembic.ini"))
     configuracion.set_main_option("script_location", str(RAIZ / "alembic"))
     engine.dispose()
+    engine_app.dispose()
     yield configuracion
     engine.dispose()
+    engine_app.dispose()
     command.upgrade(configuracion, "head")
 
 
+# Con el dueno: por debajo de la 0005 la app no tiene permisos, y aqui se borran zonas y puestos.
 def _sql(sql: str, **parametros):
-    with SessionLocal() as db:
+    with SessionDueno() as db:
         resultado = db.execute(text(sql), parametros)
         filas = resultado.all() if resultado.returns_rows else None
         db.commit()

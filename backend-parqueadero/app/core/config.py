@@ -13,6 +13,8 @@ class Settings(BaseSettings):
 
     # Base de datos propia del servicio: ningun otro microservicio se conecta a ella.
     DATABASE_URL: str
+    # Conexion del dueno, para las migraciones; si falta, se usa DATABASE_URL.
+    DATABASE_URL_MIGRACIONES: str | None = None
 
     # La misma clave con la que el servicio de identidad firma los tokens: aqui solo se
     # verifican, nunca se emiten.
@@ -22,6 +24,11 @@ class Settings(BaseSettings):
 
     # Paginas que pueden llamar a esta API desde el navegador.
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+
+    # URL del dueno: la de migraciones o, si no esta, la de la app.
+    @property
+    def url_del_dueno(self) -> str:
+        return self.DATABASE_URL_MIGRACIONES or self.DATABASE_URL
 
     # Se niega a arrancar con la clave de ejemplo o con una corta, sin mostrar su valor.
     @field_validator("SECRET_KEY", "CLAVE_INTERNA")

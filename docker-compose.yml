@@ -71,7 +71,11 @@ services:
       db-parqueadero:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-parqueadero}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}@db-parqueadero:5432/parqueadero_zonas
+      # La app entra como parqueadero_app (sin tocar la bitacora); el dueno solo migra.
+      DATABASE_URL: postgresql+psycopg://parqueadero_app:${POSTGRES_APP_PASSWORD:?Falta POSTGRES_APP_PASSWORD en .env}@db-parqueadero:5432/parqueadero_zonas
+      DATABASE_URL_MIGRACIONES: postgresql+psycopg://${POSTGRES_USER:-parqueadero}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}@db-parqueadero:5432/parqueadero_zonas
+      # La lee la migracion del rol para crearlo o ponerle su contrasena en esta instancia.
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Falta POSTGRES_APP_PASSWORD en .env}
       SECRET_KEY: ${SECRET_KEY:?Falta SECRET_KEY en .env}
       CLAVE_INTERNA: ${CLAVE_INTERNA:?Falta CLAVE_INTERNA en .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
@@ -107,7 +111,11 @@ services:
       db-identidad:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-parqueadero}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}@db-identidad:5432/parqueadero_identidad
+      # La app entra como parqueadero_app (sin tocar la bitacora); el dueno solo migra.
+      DATABASE_URL: postgresql+psycopg://parqueadero_app:${POSTGRES_APP_PASSWORD:?Falta POSTGRES_APP_PASSWORD en .env}@db-identidad:5432/parqueadero_identidad
+      DATABASE_URL_MIGRACIONES: postgresql+psycopg://${POSTGRES_USER:-parqueadero}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}@db-identidad:5432/parqueadero_identidad
+      # La lee la migracion del rol para crearlo o ponerle su contrasena en esta instancia.
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Falta POSTGRES_APP_PASSWORD en .env}
       SECRET_KEY: ${SECRET_KEY:?Falta SECRET_KEY en .env}
       CLAVE_INTERNA: ${CLAVE_INTERNA:?Falta CLAVE_INTERNA en .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
