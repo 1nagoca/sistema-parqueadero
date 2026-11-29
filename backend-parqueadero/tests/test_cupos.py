@@ -176,6 +176,29 @@ def test_liberar_dos_veces_el_mismo_puesto_suma_un_solo_cupo(client, admin, zona
     assert _estado(client, admin, espacio) == "libre"
 
 
+
+def test_liberar_un_puesto_ya_libre_no_avisa_ni_anota_liberado(client, admin, zona, monkeypatch, caplog):
+    from app.services import realtime_service
+
+    avisos = []
+    monkeypatch.setattr(realtime_service, "broadcast_actualizacion_zona", lambda zona_id, cupos: avisos.append(cupos))
+    caplog.set_level(logging.INFO, logger="app.api.v1.routers.cupos")
+    espacio = _espacio(client, admin, zona["id"])
+    solicitud = {"zona_id": zona["id"], "espacio_id": espacio["id"]}
+    assert client.post("/interno/cupos/ocupar", json=solicitud).status_code == 200
+
+    caplog.clear()
+    primera = client.post("/interno/cupos/liberar", json=solicitud)
+    assert primera.status_code == 200 and primera.json()["cupos_disponibles"] == 2
+    assert avisos == [1, 2] and "liberado" in caplog.text
+
+    # el reintento responde igual, pero sin aviso al mapa ni linea de "liberado"
+    caplog.clear()
+    segunda = client.post("/interno/cupos/liberar", json=solicitud)
+    assert segunda.status_code == 200 and segunda.json() == primera.json()
+    assert avisos == [1, 2] and "liberado" not in caplog.text
+    assert _cupos(client, admin, zona["id"]) == 2
+
 def test_liberar_un_puesto_libre_o_de_otra_zona_no_cambia_el_contador(client, admin, zona):
     libre = _espacio(client, admin, zona["id"])
     otra = client.post(f"{API}/zonas", headers=admin, json={"nombre": f"Zona {uuid.uuid4().hex[:8]}", "capacidad_total": 2})

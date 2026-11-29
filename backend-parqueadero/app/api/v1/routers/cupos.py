@@ -30,14 +30,20 @@ def ocupar_cupo(datos: CupoSolicitud, background_tasks: BackgroundTasks, db: Ses
     return zona
 
 
-# POST /interno/cupos/liberar (lo llama accesos): suma un cupo y avisa al mapa.
+# POST /interno/cupos/liberar (lo llama accesos): suma un cupo y avisa al mapa; si el puesto ya estaba libre, no cambia nada ni avisa.
 @router.post("/cupos/liberar", response_model=ZonaRead)
 def liberar_cupo(datos: CupoSolicitud, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     try:
-        zona = zona_service.liberar_cupo(db, datos.zona_id, datos.espacio_id)
+        zona, liberado = zona_service.liberar_cupo(db, datos.zona_id, datos.espacio_id)
     except zona_service.ZonaEnCapacidadTotalError as exc:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    if not liberado:
+        # Nada cambio (reintento de una compensacion o puesto de otra zona): sin aviso al mapa ni linea de "liberado".
+        db.rollback()
+        db.refresh(zona)
+        logger.debug("Parqueadero: el puesto %s ya estaba libre; no se cambio el contador", datos.espacio_id)
+        return zona
     zona = _confirmar_y_avisar(db, zona, background_tasks)
     _anotar(db, "liberado", zona, datos.espacio_id)
     return zona

@@ -380,7 +380,11 @@ function SeccionUsuarios() {
   function bajaHecha(u: Usuario) {
     setBajaAbierta(null);
     setError(null);
-    setMensaje(`${u.nombre_completo} quedó dado de baja y se borraron sus documentos.`);
+    setMensaje(
+      u.rol === "estudiante"
+        ? `${u.nombre_completo} quedó dado de baja y se borraron sus documentos.`
+        : `${u.nombre_completo} quedó dado de baja.`,
+    );
     recargar();
   }
 

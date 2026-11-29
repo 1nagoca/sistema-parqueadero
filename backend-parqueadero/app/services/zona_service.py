@@ -53,11 +53,11 @@ def ocupar_cupo(db: Session, zona_id: uuid.UUID, espacio_id: uuid.UUID | None) -
     return zona
 
 
-# Suma un cupo a la zona; con espacio, solo si el puesto pasa de ocupado a libre (liberar dos veces no suma doble).
-def liberar_cupo(db: Session, zona_id: uuid.UUID, espacio_id: uuid.UUID | None) -> Zona:
+# Suma un cupo a la zona; con espacio, solo si el puesto pasa de ocupado a libre (liberar dos veces no suma doble). Devuelve la zona y si libero algo.
+def liberar_cupo(db: Session, zona_id: uuid.UUID, espacio_id: uuid.UUID | None) -> tuple[Zona, bool]:
     """RN-02: incremento atomico del contador de cupos de la zona. Con espacio se puede repetir sin
     efecto: si el puesto ya no esta ocupado (o no es de esta zona) devuelve la zona sin tocar el
-    contador; asi accesos puede reintentar la compensacion sin contar el cupo dos veces."""
+    contador y False; asi accesos puede reintentar la compensacion sin contar el cupo dos veces."""
     if espacio_id is not None:
         # bloquea la zona antes que el puesto, en el mismo orden que ocupar_cupo, para no trabarse con una entrada
         zona = db.execute(select(Zona).where(Zona.id == zona_id).with_for_update()).scalar_one_or_none()
@@ -70,7 +70,7 @@ def liberar_cupo(db: Session, zona_id: uuid.UUID, espacio_id: uuid.UUID | None) 
             .returning(Espacio.id)
         ).scalar_one_or_none()
         if liberado is None:
-            return zona
+            return zona, False
 
     resultado = db.execute(
         update(Zona)
@@ -81,4 +81,4 @@ def liberar_cupo(db: Session, zona_id: uuid.UUID, espacio_id: uuid.UUID | None) 
     zona = resultado.scalar_one_or_none()
     if zona is None:
         raise ZonaEnCapacidadTotalError(f"La zona {zona_id} ya esta en su capacidad total")
-    return zona
+    return zona, True
