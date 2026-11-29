@@ -111,6 +111,7 @@ def mis_accesos_activos(
             placa=acceso.placa,
             es_electrica=acceso.es_electrica,
             numero_serie=acceso.numero_serie,
+            espacio_id=acceso.espacio_id,
             espacio_codigo=codigos.get(acceso.espacio_id),
             fecha_hora_entrada=acceso.fecha_hora_entrada,
         )

@@ -123,6 +123,7 @@ def test_vehiculos_adentro_y_mio_traen_placa_null_y_serial(client, admin, parque
             "placa": None,
             "es_electrica": True,
             "numero_serie": moto["serie"],
+            "espacio_id": r.json()["espacio_id"],
             "espacio_codigo": None,
             "fecha_hora_entrada": r.json()["fecha_hora_entrada"],
         }

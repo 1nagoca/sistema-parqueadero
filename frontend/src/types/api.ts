@@ -155,6 +155,7 @@ export interface MiAcceso {
   placa: string | null;
   es_electrica: boolean;
   numero_serie: string | null;
+  espacio_id: string | null;
   espacio_codigo: string | null;
   fecha_hora_entrada: string;
 }

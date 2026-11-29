@@ -1,6 +1,12 @@
 import { useId, type CSSProperties } from "react";
 
-import { colorPorEstado, COLOR_SIN_CREAR, COLOR_VISITANTE } from "@/components/map/coloresPlano";
+import {
+  BORDE_MI_MOTO,
+  colorPorEstado,
+  COLOR_MI_MOTO,
+  COLOR_SIN_CREAR,
+  COLOR_VISITANTE,
+} from "@/components/map/coloresPlano";
 import {
   BLOQUES,
   CAJAS,
@@ -16,6 +22,9 @@ import type { Espacio, EstadoEspacio } from "@/types/api";
 
 // Por defecto solo se eligen puestos libres.
 const SOLO_LIBRES: readonly EstadoEspacio[] = ["libre"];
+
+// En la miniatura cada puesto mide unos 2 px: el de su moto crece esto por cada lado para que se vea.
+const MARGEN_MINIATURA = 10;
 
 // Lo necesario para que cada puesto se pueda tocar.
 interface Interaccion {
@@ -36,6 +45,8 @@ interface Props {
   letras?: string[];
   porCodigo: Map<string, Espacio>;
   esDeVisitante: (espacio: Espacio | undefined) => boolean;
+  // Si se pasa, dice que puestos son de la moto del estudiante.
+  esMio?: (espacio: Espacio | undefined) => boolean;
   // Sin interaccion es una miniatura: los puestos no se tocan.
   interaccion?: Interaccion;
   // En la miniatura: bloques que se tocan para acercarlos.
@@ -45,13 +56,25 @@ interface Props {
 }
 
 // Dibujo SVG del plano o de una parte de el, con cada puesto pintado segun su estado.
-export default function DibujoPlano({ vista, letras, porCodigo, esDeVisitante, interaccion, bloques, className, style }: Props) {
+export default function DibujoPlano({
+  vista,
+  letras,
+  porCodigo,
+  esDeVisitante,
+  esMio,
+  interaccion,
+  bloques,
+  className,
+  style,
+}: Props) {
   // Ids unicos del degradado y de la punta de flecha por si hay varios dibujos en la pagina.
   const id = useId().replace(/:/g, "");
   const idVisitante = `puesto-visitante-${id}`;
   const idPunta = `punta-flecha-${id}`;
 
   const puestos = letras ? PUESTOS.filter((puesto) => letras.includes(puesto.letra)) : PUESTOS;
+  // En la miniatura los puestos de su moto se dibujan al final, encima de los demas.
+  const miosEnMiniatura = interaccion || !esMio ? [] : puestos.filter((puesto) => esMio(porCodigo.get(puesto.codigo)));
 
   return (
     <svg
@@ -114,11 +137,14 @@ export default function DibujoPlano({ vista, letras, porCodigo, esDeVisitante, i
       <g pointerEvents={interaccion ? undefined : "none"}>
         {puestos.map((puesto) => {
           const espacio = porCodigo.get(puesto.codigo);
-          const relleno = esDeVisitante(espacio)
-            ? `url(#${idVisitante})`
-            : espacio
-              ? colorPorEstado[espacio.estado]
-              : COLOR_SIN_CREAR;
+          const mio = esMio?.(espacio) === true;
+          const relleno = mio
+            ? COLOR_MI_MOTO
+            : esDeVisitante(espacio)
+              ? `url(#${idVisitante})`
+              : espacio
+                ? colorPorEstado[espacio.estado]
+                : COLOR_SIN_CREAR;
           if (!interaccion) {
             return <rect key={puesto.codigo} x={puesto.x} y={puesto.y} width={PUESTO} height={PUESTO} rx={3} fill={relleno} />;
           }
@@ -127,6 +153,7 @@ export default function DibujoPlano({ vista, letras, porCodigo, esDeVisitante, i
             espacio !== undefined &&
             (interaccion.estadosElegibles ?? SOLO_LIBRES).includes(espacio.estado);
           const elegido = espacio !== undefined && espacio.id === interaccion.seleccionadoId;
+          const borde = mio ? BORDE_MI_MOTO : interaccion.consultado === puesto.codigo ? "#111827" : "none";
           return (
             <rect
               key={puesto.codigo}
@@ -136,8 +163,8 @@ export default function DibujoPlano({ vista, letras, porCodigo, esDeVisitante, i
               height={PUESTO}
               rx={3}
               fill={relleno}
-              stroke={elegido ? "#1e3a8a" : interaccion.consultado === puesto.codigo ? "#111827" : "none"}
-              strokeWidth={elegido ? 3 : 1.5}
+              stroke={elegido ? "#1e3a8a" : borde}
+              strokeWidth={elegido ? 3 : mio ? 2.5 : 1.5}
               className={elegible ? "cursor-pointer hover:opacity-70" : "cursor-default"}
               onClick={() => interaccion.onTocar(puesto.codigo)}
             >
@@ -145,6 +172,19 @@ export default function DibujoPlano({ vista, letras, porCodigo, esDeVisitante, i
             </rect>
           );
         })}
+        {miosEnMiniatura.map((puesto) => (
+          <rect
+            key={`mio-${puesto.codigo}`}
+            x={puesto.x - MARGEN_MINIATURA}
+            y={puesto.y - MARGEN_MINIATURA}
+            width={PUESTO + 2 * MARGEN_MINIATURA}
+            height={PUESTO + 2 * MARGEN_MINIATURA}
+            rx={6}
+            fill={COLOR_MI_MOTO}
+            stroke={BORDE_MI_MOTO}
+            strokeWidth={4}
+          />
+        ))}
       </g>
 
       {bloques &&

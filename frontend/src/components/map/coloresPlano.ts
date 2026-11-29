@@ -8,3 +8,6 @@ export const colorPorEstado: Record<EstadoEspacio, string> = {
 };
 export const COLOR_SIN_CREAR = "#d1d5db";
 export const COLOR_VISITANTE = "#8b5cf6";
+// Puesto donde esta la moto del estudiante.
+export const COLOR_MI_MOTO = "#2563eb";
+export const BORDE_MI_MOTO = "#111827";

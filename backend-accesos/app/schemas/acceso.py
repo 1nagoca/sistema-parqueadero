@@ -65,10 +65,11 @@ class AccesoActivoRead(AccesoRead):
     espacio_codigo: str | None = None
 
 
-# Lo que ve el estudiante de su moto adentro: solo placa (o serial), puesto y hora de entrada (Ley 1581).
+# Lo que ve el estudiante de su moto adentro: solo placa (o serial), puesto (id y codigo) y hora de entrada (Ley 1581).
 class MiAccesoRead(BaseModel):
     placa: str | None
     es_electrica: bool
     numero_serie: str | None
+    espacio_id: uuid.UUID | None
     espacio_codigo: str | None
     fecha_hora_entrada: datetime

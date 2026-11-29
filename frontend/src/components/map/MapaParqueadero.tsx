@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { colorPorEstado, COLOR_SIN_CREAR, COLOR_VISITANTE } from "@/components/map/coloresPlano";
+import { colorPorEstado, COLOR_MI_MOTO, COLOR_SIN_CREAR, COLOR_VISITANTE } from "@/components/map/coloresPlano";
 import DibujoPlano from "@/components/map/DibujoPlano";
 import { ANCHO, BLOQUES, FILAS, PLANO, PUESTOS } from "@/components/map/planoParqueadero";
 import type { Espacio, EstadoEspacio } from "@/types/api";
@@ -8,6 +8,7 @@ import type { Espacio, EstadoEspacio } from "@/types/api";
 // Muestra de la leyenda: mitad ocupado y mitad visitante.
 const MUESTRA_VISITANTE = `linear-gradient(135deg, ${colorPorEstado.ocupado} 50%, ${COLOR_VISITANTE} 50%)`;
 const TEXTO_VISITANTE = "Ocupado por visitante";
+const TEXTO_MI_MOTO = "Tu moto";
 
 // Pixeles por unidad del plano: un bloque en grande deja cada puesto entre 24 y 28 px; el plano completo crece hasta 1.25.
 const ESCALA_BLOQUE_MINIMA = 24 / 14;
@@ -33,6 +34,8 @@ interface Props {
   estadosElegibles?: readonly EstadoEspacio[];
   // Ids de los espacios que ocupa un visitante; sin esta prop no se marcan (mapa publico).
   espaciosVisitante?: Set<string>;
+  // Ids de los puestos donde estan las motos del estudiante; sin esta prop no se marcan (vigilante y admin).
+  misEspacios?: Set<string>;
 }
 
 // Plano del parqueadero con cada puesto pintado segun su estado; en celular se elige un bloque para verlo en grande.
@@ -42,10 +45,13 @@ export default function MapaParqueadero({
   seleccionadoId,
   estadosElegibles = SOLO_LIBRES,
   espaciosVisitante,
+  misEspacios,
 }: Props) {
   const [consultado, setConsultado] = useState<string | null>(null);
   // Bloque en grande; null es el plano completo.
   const [bloqueId, setBloqueId] = useState<string | null>(null);
+  // Ya se abrio solo el bloque de su moto o se eligio uno: no se vuelve a abrir solo.
+  const bloqueDecidido = useRef(false);
   const pantallaGrande = usePantallaGrande();
 
   // Espacios de la base por codigo.
@@ -88,11 +94,34 @@ export default function MapaParqueadero({
     return espacio?.estado === "ocupado" && espaciosVisitante?.has(espacio.id) === true;
   }
 
+  // Solo es de su moto si el puesto sigue ocupado.
+  function esMio(espacio: Espacio | undefined): boolean {
+    return espacio?.estado === "ocupado" && misEspacios?.has(espacio.id) === true;
+  }
+
   // Texto del estado de un puesto.
   function textoDe(espacio: Espacio | undefined): string {
     if (!espacio) return "Sin crear";
+    if (esMio(espacio)) return TEXTO_MI_MOTO;
     return esDeVisitante(espacio) ? TEXTO_VISITANTE : etiquetaPorEstado[espacio.estado];
   }
+
+  // Elige un bloque a mano; desde ahi el mapa ya no abre otro solo.
+  function elegirBloque(id: string | null) {
+    bloqueDecidido.current = true;
+    setBloqueId(id);
+  }
+
+  // Primer puesto marcado de esta zona y su bloque.
+  const miPuesto = misEspacios && PUESTOS.find((puesto) => esMio(porCodigo.get(puesto.codigo)));
+  const miBloqueId = miPuesto && BLOQUES.find((opcion) => opcion.letras.includes(miPuesto.letra))?.id;
+
+  // En el celular abre una sola vez el bloque de su moto; los avisos siguientes no lo cambian.
+  useEffect(() => {
+    if (pantallaGrande || bloqueDecidido.current || !miBloqueId) return;
+    bloqueDecidido.current = true;
+    setBloqueId(miBloqueId);
+  }, [pantallaGrande, miBloqueId]);
 
   const espacioConsultado = consultado ? porCodigo.get(consultado) : undefined;
   const libresTotales = resumen.reduce((suma, fila) => suma + fila.libres, 0);
@@ -111,7 +140,7 @@ export default function MapaParqueadero({
     <BotonBloque
       key={opcion.id}
       activo={bloqueId === opcion.id}
-      onClick={() => setBloqueId(opcion.id)}
+      onClick={() => elegirBloque(opcion.id)}
       tamano={pantallaGrande ? "px-3 text-sm" : "px-2.5 text-xs"}
     >
       <span>{opcion.nombre}</span>
@@ -127,6 +156,7 @@ export default function MapaParqueadero({
         <Leyenda color={colorPorEstado.libre} texto="Libre" />
         <Leyenda color={colorPorEstado.ocupado} texto="Ocupado" />
         {espaciosVisitante && <Leyenda color={MUESTRA_VISITANTE} texto={TEXTO_VISITANTE} />}
+        {miPuesto && <Leyenda color={COLOR_MI_MOTO} texto={TEXTO_MI_MOTO} />}
         <Leyenda color={colorPorEstado.mantenimiento} texto="Mantenimiento" />
         <Leyenda color={COLOR_SIN_CREAR} texto="Sin crear" />
         <span className="font-medium text-gray-800">
@@ -136,7 +166,7 @@ export default function MapaParqueadero({
 
       {pantallaGrande ? (
         <div className="flex gap-1.5 overflow-x-auto pb-1">
-          <BotonBloque activo={bloqueId === null} onClick={() => setBloqueId(null)} tamano="px-3 text-sm">
+          <BotonBloque activo={bloqueId === null} onClick={() => elegirBloque(null)} tamano="px-3 text-sm">
             Plano completo
           </BotonBloque>
           {botonesBloques}
@@ -147,7 +177,8 @@ export default function MapaParqueadero({
             vista={PLANO}
             porCodigo={porCodigo}
             esDeVisitante={esDeVisitante}
-            bloques={{ elegido: bloqueId, onElegir: setBloqueId }}
+            esMio={esMio}
+            bloques={{ elegido: bloqueId, onElegir: elegirBloque }}
             className="block w-full rounded-lg border border-gray-200 bg-white"
           />
           <div className="flex flex-col gap-1.5">{botonesBloques}</div>
@@ -161,6 +192,7 @@ export default function MapaParqueadero({
             letras={bloque.letras}
             porCodigo={porCodigo}
             esDeVisitante={esDeVisitante}
+            esMio={esMio}
             interaccion={interaccion}
             className="mx-auto block w-full"
             style={{ minWidth: bloque.ancho * ESCALA_BLOQUE_MINIMA, maxWidth: bloque.ancho * ESCALA_BLOQUE_MAXIMA }}
@@ -172,6 +204,7 @@ export default function MapaParqueadero({
             vista={PLANO}
             porCodigo={porCodigo}
             esDeVisitante={esDeVisitante}
+            esMio={esMio}
             interaccion={interaccion}
             className="mx-auto block w-full"
             style={{ maxWidth: ANCHO * ESCALA_PLANO_MAXIMA }}

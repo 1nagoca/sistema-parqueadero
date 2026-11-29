@@ -4,11 +4,13 @@ import type { Espacio, Zona } from "@/types/api";
 interface Props {
   zona: Zona;
   espacios: Espacio[];
+  // Ids de los puestos donde estan las motos del estudiante; sin esta prop no se marcan.
+  misEspacios?: Set<string>;
 }
 
 /** Si la zona tiene espacios individuales registrados, se muestra el plano con colores.
  * Si no (zona de solo conteo agregado), se muestra un indicador a nivel de zona. */
-export default function ZoneCard({ zona, espacios }: Props) {
+export default function ZoneCard({ zona, espacios, misEspacios }: Props) {
   const sinCupos = zona.cupos_disponibles <= 0;
 
   return (
@@ -24,7 +26,7 @@ export default function ZoneCard({ zona, espacios }: Props) {
       </div>
 
       {espacios.length > 0 ? (
-        <MapaParqueadero espacios={espacios} />
+        <MapaParqueadero espacios={espacios} misEspacios={misEspacios} />
       ) : (
         <div
           className={`flex h-16 items-center justify-center rounded-lg font-medium text-white ${

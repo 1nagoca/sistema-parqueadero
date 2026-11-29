@@ -67,6 +67,7 @@ def test_el_estudiante_ve_su_moto_con_placa_puesto_y_hora_y_nada_mas(client, adm
             "placa": moto["placa"],
             "es_electrica": False,
             "numero_serie": None,
+            "espacio_id": moto["acceso"]["espacio_id"],
             "espacio_codigo": "B-12",
             "fecha_hora_entrada": moto["acceso"]["fecha_hora_entrada"],
         }
@@ -139,4 +140,17 @@ def test_con_parqueadero_caido_sale_sin_codigo_de_puesto(client, admin, identida
 
     r = client.get(f"{API}/accesos/mio", headers=estudiante)
     assert r.status_code == 200, r.text
-    assert [(a["placa"], a["espacio_codigo"]) for a in r.json()] == [(moto["placa"], None)]
+    assert [(a["placa"], a["espacio_id"], a["espacio_codigo"]) for a in r.json()] == [
+        (moto["placa"], moto["acceso"]["espacio_id"], None)
+    ]
+
+
+def test_un_acceso_sin_puesto_sale_con_el_id_y_el_codigo_en_null(client, identidad, codigos, estudiante):
+    moto = identidad.vehiculo("MIA", propietario_estado="aprobado", propietario_id=_id_del_token(estudiante))
+    with SessionLocal() as db:
+        db.add(Acceso(vehiculo_id=uuid.UUID(moto["id"]), placa=moto["placa"], zona_id=uuid.uuid4(), espacio_id=None))
+        db.commit()
+
+    r = client.get(f"{API}/accesos/mio", headers=estudiante)
+    assert r.status_code == 200, r.text
+    assert [(a["placa"], a["espacio_id"], a["espacio_codigo"]) for a in r.json()] == [(moto["placa"], None, None)]
