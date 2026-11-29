@@ -26,10 +26,10 @@ class Settings(BaseSettings):
     # El token dura 8 horas.
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 8
 
-    # Horario del parqueadero en hora de Colombia: fuera de el los estudiantes no inician sesion.
+    # Horario del inicio de sesion del estudiante, en hora de Colombia: solo cuenta si HORARIO_RESTRINGIDO es True.
     HORARIO_APERTURA: time = time(5, 45)
     HORARIO_CIERRE: time = time(22, 0)
-    # 24/7 desde el 2026-11-27: el horario esta desactivado; se reactiva con HORARIO_RESTRINGIDO=true.
+    # Apagado: se inicia sesion a cualquier hora. El de accesos (entradas, RN-11) es distinto a proposito.
     HORARIO_RESTRINGIDO: bool = False
 
     # Paginas que pueden llamar a esta API desde el navegador.

@@ -14,7 +14,7 @@ from sqlalchemy.engine import URL, make_url
 
 SUFIJO = "_test"
 RAIZ = Path(__file__).resolve().parent.parent
-# Dia fijo para que la suite no dependa del reloj (solo importa la hora).
+# Dia fijo (jueves, abierto) para que la suite no dependa del reloj.
 DIA_FIJO = date(2099, 1, 15)
 
 
@@ -107,7 +107,7 @@ def base_de_pruebas():
 @pytest.fixture(autouse=True)
 def hora_fija(monkeypatch):
     """La suite no depende del reloj ni del entorno: horario de 05:45 a 22:00 y las 12:00 en
-    Colombia. Devuelve ``fijar(hora, minuto)`` para cambiar la hora dentro de un test."""
+    Colombia del jueves 2099-01-15. Devuelve ``fijar(hora, minuto, dia)`` para cambiar el momento dentro de un test."""
     if not os.environ.get("DATABASE_URL"):
         yield None
         return
@@ -120,8 +120,8 @@ def hora_fija(monkeypatch):
     monkeypatch.setattr(settings, "HORARIO_CIERRE", time(22, 0))
     monkeypatch.setattr(settings, "HORARIO_RESTRINGIDO", True)
 
-    def fijar(hora: int, minuto: int = 0) -> datetime:
-        momento = datetime.combine(DIA_FIJO, time(hora, minuto), tzinfo=COLOMBIA)
+    def fijar(hora: int, minuto: int = 0, dia: date = DIA_FIJO) -> datetime:
+        momento = datetime.combine(dia, time(hora, minuto), tzinfo=COLOMBIA)
         monkeypatch.setattr(acceso_service, "ahora_en_colombia", lambda: momento)
         return momento
 

@@ -69,7 +69,7 @@ en [`base-de-datos/`](base-de-datos/diccionario-de-datos.md) y las pruebas de la
 | HTTPS | Caddy, con certificado de Let's Encrypt renovado automáticamente |
 | Dominio | `motosufps.me`, del GitHub Student Developer Pack (Namecheap) |
 | Actualización | Automática: cada push a `main` ejecuta el flujo [`desplegar.yml`](.github/workflows/desplegar.yml), que actualiza el código, reconstruye los contenedores y aplica las migraciones |
-| Horario | Encendido de lunes a viernes de 6:00 a. m. a 10:00 p. m. (hora de Colombia) |
+| Horario | Servidor encendido 24/7. Las entradas se registran de lunes a sábado, de 5:45 a. m. a 10:00 p. m. (hora de Colombia); las salidas, a cualquier hora |
 
 ## Cómo correrlo en local
 

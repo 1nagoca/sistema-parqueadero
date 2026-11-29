@@ -118,6 +118,6 @@ def test_sin_restriccion_el_estudiante_entra_a_las_23(client, hora_fija, monkeyp
     assert me.status_code == 200, me.text
 
 
-def test_por_defecto_el_parqueadero_funciona_24_7():
-    # Desde el 2026-11-27 el horario esta desactivado en el codigo; se reactiva con HORARIO_RESTRINGIDO=true.
+def test_por_defecto_el_inicio_de_sesion_no_tiene_horario():
+    # El horario de las entradas es el de accesos; aqui el control del inicio de sesion esta apagado a proposito.
     assert Settings.model_fields["HORARIO_RESTRINGIDO"].default is False

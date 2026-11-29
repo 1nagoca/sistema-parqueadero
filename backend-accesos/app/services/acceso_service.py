@@ -47,7 +47,7 @@ class VehiculoYaAdentroError(Exception):
 
 
 class ParqueaderoCerradoError(Exception):
-    """Fuera del horario del parqueadero no se registran entradas (RN-11)."""
+    """Con el parqueadero cerrado (fuera de horario o domingo) no se registran entradas (RN-11)."""
 
 
 class OtraMotoDelDuenoAdentroError(Exception):
@@ -85,11 +85,19 @@ def ahora_en_colombia() -> datetime:
     return datetime.now(COLOMBIA)
 
 
-# Abierto de HORARIO_APERTURA a HORARIO_CIERRE (el cierre ya cuenta como cerrado).
+# weekday() del domingo.
+DOMINGO = 6
+
+
+# Abierto de lunes a sabado, de HORARIO_APERTURA a HORARIO_CIERRE (el cierre ya cuenta como cerrado); domingo, cerrado.
 def parqueadero_abierto(ahora: datetime) -> bool:
     if not settings.HORARIO_RESTRINGIDO:
         return True
-    return settings.HORARIO_APERTURA <= ahora.astimezone(COLOMBIA).time() < settings.HORARIO_CIERRE
+    # El dia y la hora salen del mismo momento en Colombia: el sabado a las 21:00 ya es domingo en UTC.
+    local = ahora.astimezone(COLOMBIA)
+    if local.weekday() == DOMINGO:
+        return False
+    return settings.HORARIO_APERTURA <= local.time() < settings.HORARIO_CIERRE
 
 
 # Registra la entrada de un vehiculo: valida, ocupa el cupo y guarda el acceso.
@@ -107,8 +115,8 @@ def registrar_entrada(db: Session, datos: AccesoEntradaCreate, realizado_por_id:
     rechaza antes de tocar el cupo. Si dos entradas simultaneas pasan esa comprobacion, el
     indice unico de acceso activo rechaza la segunda.
 
-    Fuera del horario del parqueadero (RN-11) se rechaza antes de todo: no se consulta a
-    identidad ni se toca el cupo.
+    Con el parqueadero cerrado, fuera de horario o en domingo (RN-11), se rechaza antes de todo:
+    no se consulta a identidad ni se toca el cupo.
 
     Una moto con dueno no entra si otra moto suya sigue adentro (RN-12); un bloqueo por dueno
     hasta el commit impide que dos motos suyas entren a la vez.
@@ -116,11 +124,11 @@ def registrar_entrada(db: Session, datos: AccesoEntradaCreate, realizado_por_id:
     Una moto sin dueno que llega como entrada normal solo vuelve si salio como visitante dentro
     de la ultima hora (RN-03): el acceso se guarda como visitante con la autorizacion anterior.
     """
-    # 0. Fuera de horario no entra nadie, sea normal o visitante (RN-11).
+    # 0. Fuera de horario y los domingos no entra nadie, sea normal o visitante (RN-11).
     if not parqueadero_abierto(ahora_en_colombia()):
         raise ParqueaderoCerradoError(
-            f"El parqueadero esta cerrado: las entradas se registran de "
-            f"{settings.HORARIO_APERTURA:%H:%M} a {settings.HORARIO_CIERRE:%H:%M}"
+            f"El parqueadero está cerrado: las entradas se registran de lunes a sábado, "
+            f"de {settings.HORARIO_APERTURA:%H:%M} a {settings.HORARIO_CIERRE:%H:%M}"
         )
 
     # 1. Pregunta a identidad por el vehiculo y valida que pueda entrar.

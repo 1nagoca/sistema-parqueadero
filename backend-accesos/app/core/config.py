@@ -29,11 +29,11 @@ class Settings(BaseSettings):
     PARQUEADERO_URL: str = "http://backend-parqueadero:8002"
     IDENTIDAD_URL: str = "http://backend-identidad:8003"
 
-    # Horario del parqueadero en hora de Colombia; debe coincidir con el de identidad.
+    # Horario de las entradas (RN-11) en hora de Colombia, de lunes a sabado; el domingo esta cerrado. Las salidas no tienen horario.
     HORARIO_APERTURA: time = time(5, 45)
     HORARIO_CIERRE: time = time(22, 0)
-    # 24/7 desde el 2026-11-27: el horario esta desactivado; se reactiva con HORARIO_RESTRINGIDO=true.
-    HORARIO_RESTRINGIDO: bool = False
+    # En False se apaga todo el control, tambien el del domingo. El de identidad (inicio de sesion) es distinto a proposito.
+    HORARIO_RESTRINGIDO: bool = True
 
     # Paginas que pueden llamar a esta API desde el navegador.
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
